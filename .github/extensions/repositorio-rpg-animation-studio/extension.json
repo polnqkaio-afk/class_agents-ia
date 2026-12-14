@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "initialization": "module",
+  "canvases": [
+    {
+      "id": "repositorio-rpg-animation-studio",
+      "displayName": "Estúdio de Animações RPG",
+      "description": "Cria e pré-visualiza animações originais de RPG em pixel art aconchegante.",
+      "actions": [
+        {
+          "name": "set_animation",
+          "description": "Seleciona uma animação e atualiza velocidade e reprodução no estúdio.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "animation": {
+                "type": "string",
+                "enum": ["idle", "walk", "run", "attack", "cast"]
+              },
+              "fps": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "playing": {
+                "type": "boolean"
+              }
+            },
+            "required": ["animation"],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_animation_data",
+          "description": "Retorna os quadros e poses da animação solicitada.",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "animation": {
+                "type": "string",
+                "enum": ["idle", "walk", "run", "attack", "cast"]
+              }
+            },
+            "required": ["animation"],
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  ]
+}

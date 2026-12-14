@@ -56,6 +56,45 @@ class FarmWorldTests(unittest.TestCase):
         self.assertEqual(state["plots"][0]["days_to_harvest"], 2)
         self.assertFalse(state["plots"][0]["watered_today"])
 
+    def test_map_respects_house_farm_and_hotel_room_limits(self):
+        state = self.world.state()
+        locations = state["map"]["locations"]
+
+        self.assertEqual(
+            sum(location["type"] == "house" for location in locations),
+            state["map"]["limits"]["houses"],
+        )
+        self.assertEqual(
+            sum(location["type"] == "farm" for location in locations),
+            state["map"]["limits"]["farms"],
+        )
+        hotel = next(location for location in locations if location["type"] == "hotel")
+        self.assertEqual(hotel["rooms"], state["map"]["limits"]["hotel_rooms"])
+        residents = [npc for npc in state["npcs"] if npc["home_id"]]
+        self.assertEqual(
+            {npc["home_id"] for npc in residents},
+            {f"house-{number}" for number in range(1, 5)},
+        )
+
+    def test_new_residents_require_manual_controller_integration(self):
+        state = self.world.state()
+        liora = next(npc for npc in state["npcs"] if npc["id"] == "liora")
+        self.assertEqual(liora["integration_status"], "pending")
+        self.assertFalse(liora["available"])
+        self.assertEqual(liora["activity"], "Aguardando integração")
+
+        state = self.world.assign_controller("liora", "character-agent")
+        liora = next(npc for npc in state["npcs"] if npc["id"] == "liora")
+        self.assertEqual(liora["integration_status"], "integrated")
+        self.assertEqual(liora["controller_agent_name"], "Agente de Personagens")
+        self.assertTrue(liora["available"])
+
+    def test_existing_agent_is_automatic_and_map_agent_cannot_control_residents(self):
+        with self.assertRaises(GameRuleError):
+            self.world.assign_controller("claude", "character-agent")
+        with self.assertRaises(GameRuleError):
+            self.world.assign_controller("liora", "map-agent")
+
 
 if __name__ == "__main__":
     unittest.main()

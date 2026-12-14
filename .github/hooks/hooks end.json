@@ -1,0 +1,17 @@
+{
+	"version": 1,
+	"hooks": {
+		"sessionStart": [
+			{
+				"type": "command",
+				"command": ""
+			}
+		],
+		"userPromptSubmitted": [
+			{
+				"type": "command",
+				"command": ""
+			}
+		]
+	}
+}

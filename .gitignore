@@ -10,4 +10,9 @@ venv/
 **/node_modules/
 frontend/dist/
 frontend/build/
- 
+backend/dist/
+
+# Local test and database artifacts
+**/.pytest_cache/
+**/*.db
+**/*.db-*

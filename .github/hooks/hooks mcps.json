@@ -1,0 +1,11 @@
+{
+	"version": 1,
+	"hooks": {
+		"preMcpToolCall": [
+			{
+				"type": "command",
+				"command": ""
+			}
+		]
+	}
+}
