@@ -1,11 +1,97 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { CSSProperties } from "react"
-import type { MapLocation, NpcState } from "./api"
+import idleAnimationSource from "../../../rpg-idle.json"
+import type { VillageMap, MapLocation, NpcState } from "./api"
 
 interface VillageSceneProps {
-  locations: MapLocation[]
+  map: VillageMap
   npcs: NpcState[]
   time: string
+}
+
+interface RunAnimationFrame {
+  bob: number
+  step: number
+  arm: number
+  effect: number
+}
+
+interface CharacterAnimation {
+  animation: "idle" | "run"
+  fps: number
+  loop: boolean
+  frames: RunAnimationFrame[]
+}
+
+function isCharacterAnimation(
+  value: unknown,
+  expectedAnimation: CharacterAnimation["animation"],
+): value is CharacterAnimation {
+  if (typeof value !== "object" || value === null) return false
+  const animation = value as Record<string, unknown>
+  if (
+    animation.animation !== expectedAnimation ||
+    typeof animation.fps !== "number" ||
+    !Number.isFinite(animation.fps) ||
+    animation.fps <= 0 ||
+    typeof animation.loop !== "boolean" ||
+    !Array.isArray(animation.frames) ||
+    animation.frames.length === 0
+  ) {
+    return false
+  }
+
+  return animation.frames.every((frame: unknown) => {
+    if (typeof frame !== "object" || frame === null) return false
+    const pose = frame as Record<string, unknown>
+    return ["bob", "step", "arm", "effect"].every(
+      (key) => typeof pose[key] === "number" && Number.isFinite(pose[key]),
+    )
+  })
+}
+
+function getAnimationStyles(animation: CharacterAnimation): string {
+  const duration = animation.frames.length / animation.fps
+  const finalFrame = animation.frames[0]
+  const animationName = animation.animation
+
+  return `
+    @keyframes villager-${animationName}-body {
+      ${animation.frames.map((frame, index) => `${(index / animation.frames.length) * 100}% { transform: translateY(${frame.bob}px); }`).join("")}
+      100% { transform: translateY(${finalFrame.bob}px); }
+    }
+    @keyframes villager-${animationName}-left-leg {
+      ${animation.frames.map((frame, index) => `${(index / animation.frames.length) * 100}% { transform: rotate(${frame.step * 6}deg); }`).join("")}
+      100% { transform: rotate(${finalFrame.step * 6}deg); }
+    }
+    @keyframes villager-${animationName}-right-leg {
+      ${animation.frames.map((frame, index) => `${(index / animation.frames.length) * 100}% { transform: rotate(${-frame.step * 6}deg); }`).join("")}
+      100% { transform: rotate(${-finalFrame.step * 6}deg); }
+    }
+    @keyframes villager-${animationName}-arm {
+      ${animation.frames.map((frame, index) => `${(index / animation.frames.length) * 100}% { transform: rotate(${frame.arm * 12}deg); }`).join("")}
+      100% { transform: rotate(${finalFrame.arm * 12}deg); }
+    }
+    ${animationName === "run" ? `
+      .villager--running .villager-sprite__body {
+        animation: villager-run-body ${duration}s steps(1, end) var(--npc-motion-delay) ${animation.loop ? "infinite" : "1"};
+      }
+      .villager--running .villager-sprite__leg--left {
+        animation: villager-run-left-leg ${duration}s steps(1, end) var(--npc-motion-delay) ${animation.loop ? "infinite" : "1"};
+      }
+      .villager--running .villager-sprite__leg--right {
+        animation: villager-run-right-leg ${duration}s steps(1, end) var(--npc-motion-delay) ${animation.loop ? "infinite" : "1"};
+      }
+      .villager--running .villager-sprite__arm--right {
+        animation: villager-run-arm ${duration}s steps(1, end) var(--npc-motion-delay) ${animation.loop ? "infinite" : "1"};
+      }
+    ` : `
+      .villager--idle .villager-sprite__body,
+      .villager--resting .villager-sprite__body {
+        animation: villager-idle-body ${duration}s steps(1, end) var(--npc-motion-delay) ${animation.loop ? "infinite" : "1"};
+      }
+    `}
+  `
 }
 
 const palettes = [
@@ -20,11 +106,11 @@ function activityMotion(npc: NpcState): string {
   const normalized = npc.activity.toLocaleLowerCase()
   if (/dorm|descans|repous/.test(normalized)) return "resting"
   if (/convers|almo[cç]|servindo|viajante|pra[cç]a/.test(normalized)) return "talking"
-  if (/indo|caminh|trilh|mirante/.test(normalized)) return "walking"
+  if (/indo|caminh|trilh|mirante/.test(normalized)) return "running"
   if (/trabalh|cuid|plant|solo|cozinh|consert|desenh|mapa|testando|dispon[ií]vel/.test(normalized)) return "working"
   const signatureMotion: Record<string, string> = {
     claude: "talking",
-    liora: "walking",
+    liora: "running",
     bento: "working",
     nemi: "working",
     dara: "talking",
@@ -98,9 +184,45 @@ function VillageBuilding({ location }: { location: MapLocation }) {
   )
 }
 
-export default function VillageScene({ locations, npcs, time }: VillageSceneProps) {
+export default function VillageScene({ map, npcs, time }: VillageSceneProps) {
   const [selectedNpcId, setSelectedNpcId] = useState<string | null>(null)
+  const [runAnimation, setRunAnimation] = useState<CharacterAnimation | null>(null)
+  const [animationError, setAnimationError] = useState<string | null>(
+    isCharacterAnimation(idleAnimationSource, "idle")
+      ? null
+      : "O arquivo rpg-idle.json não tem um formato de animação válido.",
+  )
+  const idleAnimation = isCharacterAnimation(idleAnimationSource, "idle")
+    ? idleAnimationSource
+    : null
   const residentsByLocation = new Map<string, NpcState[]>()
+
+  useEffect(() => {
+    let active = true
+
+    async function loadRunAnimation() {
+      try {
+        const response = await fetch("/rpg-run.json")
+        if (!response.ok) {
+          throw new Error(`Não foi possível carregar a animação de corrida (${response.status}).`)
+        }
+        const payload: unknown = await response.json()
+        if (!isCharacterAnimation(payload, "run")) {
+          throw new Error("O arquivo rpg-run.json não tem um formato de animação válido.")
+        }
+        if (active) setRunAnimation(payload)
+      } catch (error) {
+        if (active) {
+          setAnimationError(error instanceof Error ? error.message : "Falha ao carregar a animação.")
+        }
+      }
+    }
+
+    void loadRunAnimation()
+    return () => {
+      active = false
+    }
+  }, [])
 
   for (const npc of npcs) {
     const locationId = npc.home_id ?? "farm-1"
@@ -110,9 +232,16 @@ export default function VillageScene({ locations, npcs, time }: VillageSceneProp
   }
 
   const selectedNpc = npcs.find((npc) => npc.id === selectedNpcId)
+  const locations = map.locations
 
   return (
     <div className="village-scene">
+      {(runAnimation || idleAnimation) && (
+        <style>
+          {runAnimation ? getAnimationStyles(runAnimation) : ""}
+          {idleAnimation ? getAnimationStyles(idleAnimation) : ""}
+        </style>
+      )}
       <div className="village-scene__sky" aria-hidden="true">
         <span className="village-cloud village-cloud--one" />
         <span className="village-cloud village-cloud--two" />
@@ -120,9 +249,12 @@ export default function VillageScene({ locations, npcs, time }: VillageSceneProp
       </div>
       <div
         className="village-map"
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, locations.length ? Math.max(...locations.map((item) => item.x)) : 1)}, minmax(0, 1fr))` }}
+        style={{
+          gridTemplateColumns: `repeat(${map.width}, minmax(0, 1fr))`,
+          gridTemplateRows: `repeat(${map.height}, minmax(136px, auto))`,
+        }}
         role="group"
-        aria-label={`Vila das Estações às ${time}`}
+        aria-label={`Mapa da vila às ${time}, criado por ${map.designer}`}
       >
         {locations.map((location) => {
           const residents = residentsByLocation.get(location.id) ?? []
@@ -164,6 +296,7 @@ export default function VillageScene({ locations, npcs, time }: VillageSceneProp
         <span className="village-resident-count">✦ {npcs.length} moradores pela vila</span>
         <span className="village-clock">{time}</span>
       </div>
+      {animationError && <p className="village-animation-error" role="alert">{animationError}</p>}
       {selectedNpc && (
         <p className="village-selected" role="status">
           <strong>{selectedNpc.name}</strong> · {selectedNpc.profession} · {selectedNpc.activity}

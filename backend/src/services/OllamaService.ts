@@ -1,5 +1,6 @@
 import type { AiProviderStatus, AgentDecision } from "../types.js";
-import { AiProviderError } from "./DecisionProvider.js";
+import { AiProviderError, withAgentGuidance } from "./DecisionProvider.js";
+import type { AgentGuidance } from "./DecisionProvider.js";
 import type { DecisionProvider } from "./DecisionProvider.js";
 
 export class OllamaError extends AiProviderError {}
@@ -49,7 +50,7 @@ export class OllamaService implements DecisionProvider {
     }
   }
 
-  async decide(context: unknown): Promise<AgentDecision> {
+  async decide(context: unknown, agent?: AgentGuidance): Promise<AgentDecision> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.timeoutSeconds * 1000);
     try {
@@ -63,7 +64,7 @@ export class OllamaService implements DecisionProvider {
           messages: [
             {
               role: "system",
-              content:
+              content: withAgentGuidance(
                 "Voce e a mente autonoma de um morador em uma vila viva. Decida com base " +
                 "na personalidade, objetivos, emocoes, relacoes e memorias. A rotina e uma " +
                 "preferencia, nao um roteiro. Nao invente eventos passados e produza dialogos " +
@@ -72,6 +73,8 @@ export class OllamaService implements DecisionProvider {
                 "importance (1-5), interaction_target_id, dialogue, relationship_effect " +
                 "(positive|neutral|negative), research_topic, research_question, research_finding, " +
                 "research_progress (0-1).",
+                agent,
+              ),
             },
             { role: "user", content: JSON.stringify(context) },
           ],

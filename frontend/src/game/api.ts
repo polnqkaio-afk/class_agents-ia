@@ -30,6 +30,12 @@ export interface VillageMap {
 export interface AgentOption {
   id: string
   name: string
+  role: string
+  description: string
+  scope: "project" | "user" | "workspace"
+  source: string
+  can_control: boolean
+  configured: boolean
 }
 
 export interface AgentMemory {
@@ -142,7 +148,7 @@ export interface GameState {
   seeds: number
   plots: PlotState[]
   map: VillageMap
-  agents: Array<AgentOption & { role: string }>
+  agents: AgentOption[]
   controller_options: AgentOption[]
   events: AgentEvent[]
   observer_enabled: boolean
@@ -154,7 +160,7 @@ export interface GameState {
 export class FarmGameClient {
   private readonly baseUrl: string
 
-  constructor(baseUrl = "http://localhost:8000") {
+  constructor(baseUrl = "/api") {
     this.baseUrl = baseUrl.replace(/\/$/, "")
   }
 
@@ -204,6 +210,10 @@ export class FarmGameClient {
 
   getAiStatus(): Promise<AiProviderStatus> {
     return this.request<AiProviderStatus>("/ai/status")
+  }
+
+  reloadAgents(): Promise<GameState> {
+    return this.request<GameState>("/agents/reload", "POST")
   }
 
   private async request<T>(

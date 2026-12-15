@@ -23,6 +23,17 @@ interface Relationship {
   last_interaction: string | null;
 }
 
+export interface AgentCatalogEntry {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+  scope: "project" | "user" | "workspace";
+  source: string;
+  can_control: boolean;
+  configured: boolean;
+}
+
 export interface Npc {
   id: string;
   name: string;
@@ -61,6 +72,39 @@ export interface Npc {
 export class FarmWorld {
   constructor(private readonly provider: AiProviderName = "ollama") {}
 
+  private readonly builtInAgents: AgentCatalogEntry[] = [
+    {
+      id: "claude",
+      name: "Claude",
+      role: "Agente existente da fazenda.",
+      description: "Agente existente da fazenda.",
+      scope: "project",
+      source: "Projeto",
+      can_control: true,
+      configured: true,
+    },
+    {
+      id: "map-agent",
+      name: "Agente Cartografo",
+      role: "Organiza o mapa da vila.",
+      description: "Organiza o mapa da vila.",
+      scope: "project",
+      source: "Projeto",
+      can_control: false,
+      configured: true,
+    },
+    {
+      id: "character-agent",
+      name: "Agente de Personagens",
+      role: "Cria moradores originais.",
+      description: "Cria moradores originais.",
+      scope: "project",
+      source: "Projeto",
+      can_control: true,
+      configured: true,
+    },
+  ];
+
   day = 1;
   hour = 9;
   weather = "Ensolarado";
@@ -71,15 +115,10 @@ export class FarmWorld {
   notice = "Um novo dia comeca. Integre os moradores e observe suas decisoes.";
   next_task_number = 1;
   next_event_number = 1;
-  agents = [
-    { id: "claude", name: "Claude", role: "Agente existente da fazenda." },
-    { id: "map-agent", name: "Agente Cartografo", role: "Organiza o mapa da vila." },
-    { id: "character-agent", name: "Agente de Personagens", role: "Cria moradores originais." },
-  ];
-  controller_options = [
-    { id: "claude", name: "Claude (agente existente)" },
-    { id: "character-agent", name: "Agente de Personagens" },
-  ];
+  agents: AgentCatalogEntry[] = this.builtInAgents.map((agent) => ({ ...agent }));
+  controller_options: AgentCatalogEntry[] = this.builtInAgents
+    .filter((agent) => agent.can_control)
+    .map((agent) => ({ ...agent }));
   village_map = {
     width: 3,
     height: 3,
@@ -118,6 +157,21 @@ export class FarmWorld {
     this.createNpc("dara", "Dara Junco", "Cozinheira viajante que acolhe quem chega.", "Cozinheira e anfitria", 34,
       "Reunir receitas e historias de viajantes", "Compartilhar conhecimentos sobre hospitalidade", true, null, "house-4"),
   ];
+
+  configureCustomAgents(
+    customAgents: Array<Omit<AgentCatalogEntry, "role" | "can_control">>,
+  ) {
+    const builtInAgents = this.builtInAgents.map((agent) => ({ ...agent }));
+    const discoveredAgents = customAgents.map((agent) => ({
+      ...agent,
+      role: agent.description,
+      can_control: true,
+    }));
+    this.agents = [...builtInAgents, ...discoveredAgents];
+    this.controller_options = this.agents
+      .filter((agent) => agent.can_control)
+      .map((agent) => ({ ...agent }));
+  }
 
   private createNpc(
     id: string,

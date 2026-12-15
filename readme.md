@@ -25,6 +25,17 @@ retornam decisões estruturadas, sem acesso a comandos ou arquivos do projeto.
 Nesse modo, somente o contexto do morador é enviado ao serviço do Copilot.
 `AI_PROVIDER=ollama` preserva o provedor local padrão.
 
+## Agentes personalizados
+
+A central descobre agentes em `.github/agents` e `.claude/agents` do workspace,
+além de `agents` dentro de `COPILOT_HOME` (padrão `~/.copilot`) e
+`~/.claude/agents` do usuário. Use **Atualizar lista** na central após adicionar
+ou editar arquivos `.agent.md`. As instruções do agente selecionado são usadas
+nas próximas decisões; a lista de ferramentas declarada nos arquivos não é
+executada pela simulação. Agentes com os arquivos-modelo ainda precisam de suas
+instruções preenchidas. Com `AI_PROVIDER=copilot`, as instruções selecionadas e
+o contexto do morador são enviados ao Copilot; com Ollama, ficam locais.
+
 ## Mapa e moradores
 
 O mapa tem limite de 4 casas e 4 fazendas, além de um hotel com 8 quartos. O
@@ -91,6 +102,11 @@ Abra <http://localhost:5173>. O servidor Node fica em
 <http://localhost:8000>; o diagnóstico de agentes fica em
 <http://localhost:8000/debug/health>; o estado do provedor fica em
 <http://localhost:8000/ai/status>. Atualizações em tempo real usam Socket.IO.
+Durante o desenvolvimento, o Vite encaminha as chamadas `/api` do front-end
+para o back-end em `http://127.0.0.1:8000`.
+O mapa visual usa dimensões, locais e moradores recebidos da API. Os arquivos
+`animaçoes/rpg-run.json` e `rpg-idle.json` fornecem os quadros das animações de
+corrida e repouso dos moradores.
 
 ## Testes
 

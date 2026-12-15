@@ -85,14 +85,6 @@ h2 { margin: 0; color: #294a37; font-size: 19px; letter-spacing: -.025em; }
 .map-panel { margin-bottom: 17px; padding: 20px; }
 .map-limits { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 15px; }
 .map-limits span { padding: 7px 10px; border-radius: 20px; background: #f1f5ec; color: #607453; font-size: 10px; font-weight: 700; }
-.map-grid { display: grid; grid-template-rows: repeat(3, minmax(88px, auto)); gap: 9px; padding: 14px; border: 1px solid #e6ecdf; border-radius: 13px; background: #f6f8ef; }
-.map-location { display: flex; min-width: 0; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border: 1px solid #e2e8dd; border-radius: 11px; background: #fff; text-align: center; }
-.map-location > span { color: #54815a; font-size: 19px; }
-.map-location strong { color: #405c45; font-size: 10px; }
-.map-location small { color: #849086; font-size: 9px; }
-.map-location.farm { background: #f4f8ed; }
-.map-location.hotel { border-color: #e7dcc1; background: #fbf7eb; }
-.map-location.hotel > span { color: #9a7a3d; }
 .character-agent-note { display: grid; gap: 4px; margin: -4px 0 12px; padding: 10px 11px; border-radius: 10px; background: #f1f6e9; color: #607453; font-size: 10px; line-height: 1.5; }
 .character-agent-note strong { color: #426148; font-size: 11px; }
 .controller-picker { display: grid; gap: 5px; margin-top: 10px; color: #748178; font-size: 10px; font-weight: 600; }
@@ -116,6 +108,18 @@ h2 { margin: 0; color: #294a37; font-size: 19px; letter-spacing: -.025em; }
 .observer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 15px; margin-bottom: 16px; padding: 14px 17px; }
 .observer-toolbar strong { color: #38543f; font-size: 12px; }
 .observer-toolbar p { margin: 4px 0 0; color: #7d897f; font-size: 10px; }
+.agent-catalog { margin-bottom: 16px; padding: 17px; }
+.agent-catalog .section-heading { margin-bottom: 12px; }
+.agent-refresh { width: auto; }
+.agent-catalog-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.agent-catalog-card { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 11px; border: 1px solid #e8ece4; border-radius: 10px; background: #fbfcf8; }
+.agent-catalog-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.agent-catalog-heading strong { color: #38543f; font-size: 11px; }
+.agent-catalog-heading span { padding: 4px 6px; border-radius: 20px; background: #eef3e8; color: #607453; font-size: 8px; font-weight: 700; white-space: nowrap; }
+.agent-catalog-card p { margin: 0; color: #748178; font-size: 10px; line-height: 1.45; }
+.agent-catalog-card small { color: #929c92; font-size: 8px; line-height: 1.4; }
+.agent-catalog-card .agent-ready { color: #4a8051; font-weight: 700; }
+.agent-catalog-card .agent-needs-setup { color: #977441; font-weight: 700; }
 .control-layout { display: grid; grid-template-columns: minmax(245px, .34fr) minmax(0, 1fr); align-items: start; gap: 15px; }
 .control-directory, .agent-observation { padding: 17px; }
 .control-directory .section-heading { margin-bottom: 13px; }
@@ -192,9 +196,7 @@ h2 { margin: 0; color: #294a37; font-size: 19px; letter-spacing: -.025em; }
 .villager-sprite { width: 29px; height: 38px; overflow: visible; image-rendering: pixelated; }
 .villager-sprite__body { transform-box: fill-box; transform-origin: center bottom; animation: villager-bob 1.4s ease-in-out var(--npc-motion-delay) infinite; }
 .villager-sprite__arm, .villager-sprite__leg { transform-box: fill-box; transform-origin: top center; }
-.villager--walking .villager-sprite__leg--left { animation: villager-step .38s ease-in-out var(--npc-motion-delay) infinite alternate; }
-.villager--walking .villager-sprite__leg--right { animation: villager-step .38s ease-in-out var(--npc-motion-delay) infinite alternate-reverse; }
-.villager--walking .villager-sprite__arm--right, .villager--talking .villager-sprite__arm--right { animation: villager-wave .7s ease-in-out var(--npc-motion-delay) infinite alternate; }
+.villager--talking .villager-sprite__arm--right { animation: villager-wave .7s ease-in-out var(--npc-motion-delay) infinite alternate; }
 .villager--working .villager-sprite__arm--right { animation: villager-work .55s ease-in-out var(--npc-motion-delay) infinite alternate; }
 .villager--resting .villager-sprite__body { animation-duration: 2.4s; }
 .villager-name { max-width: 58px; overflow: hidden; color: #304638; font-size: 8px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
@@ -204,16 +206,16 @@ h2 { margin: 0; color: #294a37; font-size: 19px; letter-spacing: -.025em; }
 .village-scene__footer { position: relative; z-index: 1; display: flex; justify-content: space-between; padding-top: 9px; color: #f8f6df; font-size: 10px; font-weight: 700; text-shadow: 0 1px 2px #35503a; }
 .village-selected { margin: 10px 0 0; padding: 9px 11px; border: 1px solid #d6e2c9; border-radius: 9px; background: #f4f8ed; color: #607453; font-size: 11px; }
 .village-selected strong { color: #38543f; }
+.village-animation-error { position: relative; z-index: 1; margin: 9px 0 0; padding: 7px 9px; border-radius: 8px; background: #fff0ed; color: #a33e32; font-size: 10px; }
 
 @keyframes villager-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
-@keyframes villager-step { from { transform: rotate(-17deg); } to { transform: rotate(17deg); } }
 @keyframes villager-wave { from { transform: rotate(-14deg); } to { transform: rotate(34deg); } }
 @keyframes villager-work { from { transform: rotate(-28deg); } to { transform: rotate(24deg); } }
 @keyframes village-cloud-drift { from { translate: 0 0; } to { translate: 26px 4px; } }
 
 @media (max-width: 620px) {
   .village-scene { padding: 14px 9px 10px; }
-  .village-map { grid-auto-rows: minmax(122px, auto); gap: 5px; }
+  .village-map { gap: 5px; }
   .village-place { padding-right: 2px; padding-left: 2px; }
   .village-building { transform: scale(.78); transform-origin: center bottom; margin-bottom: -8px; }
   .village-place__residents { right: 1px; bottom: 25px; left: 1px; gap: 0; }

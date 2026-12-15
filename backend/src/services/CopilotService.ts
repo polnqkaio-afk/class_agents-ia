@@ -5,7 +5,8 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import type { AiProviderStatus, AgentDecision } from "../types.js";
-import { AiProviderError } from "./DecisionProvider.js";
+import { AiProviderError, withAgentGuidance } from "./DecisionProvider.js";
+import type { AgentGuidance } from "./DecisionProvider.js";
 import type { DecisionProvider } from "./DecisionProvider.js";
 
 export class CopilotError extends AiProviderError {}
@@ -132,13 +133,16 @@ export class CopilotService implements DecisionProvider {
     }
   }
 
-  async decide(context: unknown): Promise<AgentDecision> {
+  async decide(context: unknown, agent?: AgentGuidance): Promise<AgentDecision> {
     await this.ensureStarted();
     let session: CopilotSession | undefined;
     try {
       session = await this.client.createSession({
         model: this.model,
-        systemMessage: { mode: "replace", content: decisionInstructions },
+        systemMessage: {
+          mode: "replace",
+          content: withAgentGuidance(decisionInstructions, agent),
+        },
       });
       const response = await session.sendAndWait(
         { prompt: JSON.stringify(context) },

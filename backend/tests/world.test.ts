@@ -17,6 +17,22 @@ test("the selected AI provider is retained when restoring a world snapshot", () 
   assert.equal(world.state().npcs[0].provider, "copilot");
 });
 
+test("custom agents appear in the catalog and can control residents", () => {
+  const world = new FarmWorld();
+  world.configureCustomAgents([{
+    id: "workspace-copilot-peeta",
+    name: "Peeta",
+    description: "Ajuda os moradores.",
+    scope: "workspace",
+    source: "Workspace · Copilot",
+    configured: true,
+  }]);
+
+  assert.ok(world.state().agents.some((agent) => agent.id === "workspace-copilot-peeta"));
+  assert.ok(world.state().controller_options.some((agent) => agent.id === "workspace-copilot-peeta"));
+  assert.equal(world.state().agents.find((agent) => agent.id === "map-agent")?.can_control, false);
+});
+
 test("a positive talk decision updates both residents", () => {
   const world = new FarmWorld();
   world.applyDecision(world.findNpc("claude")!, {

@@ -4,6 +4,8 @@ import express from "express";
 import cors from "cors";
 import { Server as SocketServer } from "socket.io";
 import { PrismaClient } from "@prisma/client";
+import { discoverCustomAgents } from "./customAgents.js";
+import type { CustomAgentDefinition } from "./customAgents.js";
 import { AiProviderError } from "./services/DecisionProvider.js";
 import type { DecisionProvider } from "./services/DecisionProvider.js";
 import { CopilotService } from "./services/CopilotService.js";
@@ -29,6 +31,7 @@ function createDecisionProvider(): DecisionProvider {
 
 const decisionProvider = createDecisionProvider();
 const world = new FarmWorld(decisionProvider.provider);
+let customAgentDefinitions = new Map<string, CustomAgentDefinition>();
 let autonomyTimer: NodeJS.Timeout | undefined;
 let shutdownPromise: Promise<void> | null = null;
 
@@ -78,6 +81,19 @@ async function saveWorld() {
   io.emit("world-state", world.state());
 }
 
+async function reloadCustomAgents() {
+  const customAgents = await discoverCustomAgents();
+  customAgentDefinitions = new Map(customAgents.map((agent) => [agent.id, agent]));
+  world.configureCustomAgents(customAgents.map((agent) => ({
+    id: agent.id,
+    name: agent.name,
+    description: agent.description,
+    scope: agent.scope,
+    source: agent.source,
+    configured: agent.configured,
+  })));
+}
+
 function stateResponse() {
   return world.state();
 }
@@ -94,6 +110,18 @@ function gameError(action: () => unknown) {
 
 app.get("/", (_req, res) => res.json({ status: "running", game: "/game/state", ai_control_center: "/ai/status", debug: "/debug/health" }));
 app.get("/game/state", (_req, res) => res.json(stateResponse()));
+app.post("/agents/reload", async (_req, res) => {
+  try {
+    await reloadCustomAgents();
+    await saveWorld();
+    res.json(stateResponse());
+  } catch (error) {
+    console.error("Falha ao carregar os agentes personalizados:", error);
+    res.status(500).json({
+      detail: error instanceof Error ? error.message : "Falha ao carregar os agentes personalizados.",
+    });
+  }
+});
 app.post("/game/time/advance", (_req, res) => { world.advanceTime(); res.json(gameError(() => stateResponse())); });
 app.post("/game/plots/:plotId/plant", (req, res) => {
   const plot = world.plots.find((item) => item.id === req.params.plotId);
@@ -134,8 +162,10 @@ app.put("/game/npcs/:npcId/controller", (req, res) => {
   const agentId = String(req.body?.agent_id ?? "").trim();
   if (!npc) { res.status(404).json({ detail: "Morador nao encontrado." }); return; }
   if (!agentId) { res.status(409).json({ detail: "Informe um agente controlador." }); return; }
+  const controller = world.controller_options.find((agent) => agent.id === agentId);
+  if (!controller) { res.status(404).json({ detail: "Agente controlador nao encontrado." }); return; }
   npc.controller_agent_id = agentId;
-  world.notice = `${npc.name} foi integrado ao agente ${agentId}.`;
+  world.notice = `${npc.name} foi integrado ao agente ${controller.name}.`;
   res.json(gameError(() => stateResponse()));
 });
 app.put("/game/observer", (req, res) => {
@@ -170,7 +200,10 @@ async function advanceNpc(npcId: string) {
   if (npc.manually_integrated && !npc.controller_agent_id) throw new Error(`${npc.name} ainda aguarda integracao.`);
   let decision: AgentDecision;
   try {
-    decision = await decisionProvider.decide(world.context(npc));
+    const agent = npc.controller_agent_id
+      ? customAgentDefinitions.get(npc.controller_agent_id)
+      : undefined;
+    decision = await decisionProvider.decide(world.context(npc), agent);
   } catch (error) {
     npc.mind.provider_status = "unavailable";
     npc.mind.provider_error = error instanceof Error ? error.message : String(error);
@@ -223,7 +256,8 @@ io.on("connection", (socket) => socket.emit("world-state", world.state()));
 async function start() {
   const snapshot = await prisma.worldSnapshot.findUnique({ where: { id: "main" } });
   if (snapshot) world.restore(snapshot.payload);
-  else await saveWorld();
+  await reloadCustomAgents();
+  await saveWorld();
   const interval = Number(process.env.AI_TICK_INTERVAL_SECONDS ?? 10) * 1000;
   autonomyTimer = setInterval(() => void autonomyTick(), interval);
   const port = Number(process.env.PORT ?? 8000);

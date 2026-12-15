@@ -144,26 +144,7 @@ function App() {
           <span>Fazendas: {state.map.locations.filter((location) => location.type === "farm").length}/{state.map.limits.farms}</span>
           <span>Hotel: {state.map.locations.find((location) => location.type === "hotel")?.rooms ?? 0}/{state.map.limits.hotel_rooms} quartos</span>
         </div>
-        <VillageScene locations={state.map.locations} npcs={state.npcs} time={state.time} />
-        <div
-          className="map-grid"
-          style={{ gridTemplateColumns: `repeat(${state.map.width}, minmax(0, 1fr))` }}
-          aria-label="Locais da vila"
-        >
-          {state.map.locations.map((location) => (
-            <article
-              className={`map-location ${location.type}`}
-              key={location.id}
-              style={{ gridColumn: location.x, gridRow: location.y }}
-            >
-              <span aria-hidden="true">
-                {location.type === "house" ? "⌂" : location.type === "farm" ? "✿" : "▤"}
-              </span>
-              <strong>{location.name}</strong>
-              {location.type === "hotel" && <small>{location.rooms} quartos</small>}
-            </article>
-          ))}
-        </div>
+        <VillageScene map={state.map} npcs={state.npcs} time={state.time} />
       </section>
 
       <div className="dashboard">
@@ -259,6 +240,7 @@ function App() {
           providerStatus={aiStatus}
           busy={busy}
           onObserverChange={(enabled) => void perform(() => game.setObserverMode(enabled))}
+          onReloadAgents={() => void perform(() => game.reloadAgents())}
           onThink={(npcId) => void perform(() => game.think(npcId))}
           onControllerChange={(npcId, agentId) => void perform(() => game.assignController(npcId, agentId))}
         />
@@ -272,6 +254,7 @@ interface AIControlCenterProps {
   providerStatus: AiProviderStatus | null
   busy: boolean
   onObserverChange: (enabled: boolean) => void
+  onReloadAgents: () => void
   onThink: (npcId: string) => void
   onControllerChange: (npcId: string, agentId: string) => void
 }
@@ -281,6 +264,7 @@ function AIControlCenter({
   providerStatus,
   busy,
   onObserverChange,
+  onReloadAgents,
   onThink,
   onControllerChange,
 }: AIControlCenterProps) {
@@ -344,6 +328,44 @@ function AIControlCenter({
         >
           {state.observer_enabled ? "Pausar observação" : "Ativar observação"}
         </button>
+      </section>
+
+      <section className="agent-catalog panel">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Projeto, perfil e workspace</p>
+            <h2>Agentes disponíveis</h2>
+          </div>
+          <button
+            className="button button-soft agent-refresh"
+            onClick={onReloadAgents}
+            disabled={busy}
+          >
+            Atualizar lista
+          </button>
+        </div>
+        <div className="agent-catalog-list">
+          {state.agents.map((agent) => (
+            <article className="agent-catalog-card" key={agent.id}>
+              <div className="agent-catalog-heading">
+                <strong>{agent.name}</strong>
+                <span>{agent.scope === "user" ? "Usuário" : agent.scope === "workspace" ? "Workspace" : "Projeto"}</span>
+              </div>
+              <p>{agent.description}</p>
+              <small>{agent.source}</small>
+              <small className={agent.configured ? "agent-ready" : "agent-needs-setup"}>
+                {!agent.can_control
+                  ? "Agente de apoio"
+                  : agent.configured
+                    ? "Pronto para atribuir"
+                    : "Personalização pendente: complete as instruções do arquivo."}
+              </small>
+            </article>
+          ))}
+          {state.agents.length === 0 && (
+            <p className="empty-state">Nenhum agente encontrado no projeto, perfil ou workspace.</p>
+          )}
+        </div>
       </section>
 
       <div className="control-layout">
@@ -413,22 +435,26 @@ function AIControlCenter({
               <p className="error-banner" role="alert">{selectedNpc.provider_error}</p>
             )}
 
-            {selectedNpc.integration_status === "pending" && (
-              <label className="controller-picker">
-                Integrar morador com
-                <select
-                  aria-label={`Agente controlador de ${selectedNpc.name}`}
-                  value={selectedNpc.controller_agent_id ?? ""}
-                  onChange={(event) => onControllerChange(selectedNpc.id, event.target.value)}
-                  disabled={busy}
-                >
-                  <option value="" disabled>Escolha um agente</option>
-                  {state.controller_options.map((agent) => (
-                    <option key={agent.id} value={agent.id}>{agent.name}</option>
-                  ))}
-                </select>
-              </label>
-            )}
+            <label className="controller-picker">
+              Agente controlador
+              <select
+                aria-label={`Agente controlador de ${selectedNpc.name}`}
+                value={selectedNpc.controller_agent_id ?? ""}
+                onChange={(event) => onControllerChange(selectedNpc.id, event.target.value)}
+                disabled={busy}
+              >
+                <option value="" disabled>Escolha um agente</option>
+                {selectedNpc.controller_agent_id &&
+                  !state.controller_options.some((agent) => agent.id === selectedNpc.controller_agent_id) && (
+                    <option value={selectedNpc.controller_agent_id}>
+                      Agente indisponível: {selectedNpc.controller_agent_id}
+                    </option>
+                  )}
+                {state.controller_options.map((agent) => (
+                  <option key={agent.id} value={agent.id}>{agent.name} · {agent.source}</option>
+                ))}
+              </select>
+            </label>
 
             <section className="thought-panel">
               <p className="eyebrow">Pensamento atual</p>
@@ -646,24 +672,26 @@ function NpcCard({
         <p>{npc.role}</p>
         {homeName && <p className="resident-home">Moradia: {homeName}</p>}
         <p className="activity">Agora: {npc.activity}</p>
-        {npc.integration_status === "pending" ? (
-          <label className="controller-picker">
-            Integrar com
-            <select
-              aria-label={`Agente controlador de ${npc.name}`}
-              value={npc.controller_agent_id ?? ""}
-              onChange={(event) => onControllerChange(event.target.value)}
-              disabled={busy || Boolean(task)}
-            >
-              <option value="" disabled>Escolha um agente</option>
-              {controllerOptions.map((agent) => (
-                <option key={agent.id} value={agent.id}>{agent.name}</option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <p className="controller-name">Controlador: {npc.controller_agent_name}</p>
-        )}
+        <label className="controller-picker">
+          Agente controlador
+          <select
+            aria-label={`Agente controlador de ${npc.name}`}
+            value={npc.controller_agent_id ?? ""}
+            onChange={(event) => onControllerChange(event.target.value)}
+            disabled={busy || Boolean(task)}
+          >
+            <option value="" disabled>Escolha um agente</option>
+            {npc.controller_agent_id &&
+              !controllerOptions.some((agent) => agent.id === npc.controller_agent_id) && (
+                <option value={npc.controller_agent_id}>
+                  Agente indisponível: {npc.controller_agent_id}
+                </option>
+              )}
+            {controllerOptions.map((agent) => (
+              <option key={agent.id} value={agent.id}>{agent.name} · {agent.source}</option>
+            ))}
+          </select>
+        </label>
         {task ? (
           <button className="button button-green full-button" onClick={() => onComplete(task.id)} disabled={busy}>
             Marcar tarefa como concluída
